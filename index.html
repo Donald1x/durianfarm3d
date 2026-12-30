@@ -2,14 +2,20 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>DurianFarm 3D — Milestone 1</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>DurianFarm 3D — Milestone 1.2</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { overflow: hidden; background: #1a2433; font-family: system-ui, sans-serif; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #141c28;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
     canvas { display: block; width: 100vw; height: 100vh; }
 
-    /* Minimal translucent HUD to test time-of-day & sightlines */
+    /* Minimal translucent HUD */
     #hud {
       position: fixed;
       top: 12px;
@@ -21,16 +27,30 @@
       pointer-events: none;
       color: #fff;
       text-shadow: 0 1px 4px rgba(0,0,0,0.65);
+      z-index: 10;
+    }
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
     }
     .badge {
       background: rgba(15, 23, 35, 0.45);
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       border: 1px solid rgba(255,255,255,0.18);
       border-radius: 10px;
       padding: 6px 12px;
       font-size: 13px;
-      pointer-events: auto;
+      color: #fff;
+    }
+    button.badge {
+      cursor: pointer;
+      font-family: inherit;
+    }
+    button.badge:active {
+      background: rgba(255,255,255,0.2);
     }
     #sunControl {
       display: flex;
@@ -38,20 +58,50 @@
       gap: 8px;
     }
     input[type="range"] {
-      width: 110px;
+      width: 105px;
       accent-color: #f59e0b;
     }
     #footerHint {
       position: fixed;
-      bottom: 12px;
+      bottom: 10px;
       left: 50%;
       transform: translateX(-50%);
-      font-size: 12px;
-      color: rgba(255,255,255,0.85);
-      background: rgba(15,23,35,0.4);
-      padding: 5px 12px;
+      font-size: 11px;
+      color: rgba(255,255,255,0.88);
+      background: rgba(15,23,35,0.45);
+      padding: 4px 12px;
       border-radius: 999px;
       pointer-events: none;
+      z-index: 10;
+      white-space: nowrap;
+    }
+
+    /* Landscape-only overlay on portrait phones */
+    #rotateOverlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(12, 18, 26, 0.96);
+      color: #f8fafc;
+      z-index: 9999;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 14px;
+    }
+    #rotateOverlay .icon {
+      font-size: 44px;
+      animation: tilt 1.8s ease-in-out infinite;
+    }
+    @keyframes tilt {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(90deg); }
+    }
+    @media (orientation: portrait) {
+      #rotateOverlay { display: flex; }
+      #hud, #footerHint { display: none; }
     }
   </style>
 
@@ -64,53 +114,91 @@
   </script>
 </head>
 <body>
+  <div id="rotateOverlay">
+    <div class="icon">📱</div>
+    <h2>Rotate to Landscape</h2>
+    <p style="opacity:0.75; max-width:260px; font-size:14px;">DurianFarm 3D is designed for landscape view so all 4 catch lanes and the truck lane stay in frame.</p>
+  </div>
+
   <div id="hud">
-    <div class="badge"><strong>DurianFarm 3D</strong> · Pak Haji POV</div>
+    <div class="hud-group">
+      <div class="badge"><strong>DurianFarm 3D</strong> · v1.2</div>
+      <button class="badge" id="fsBtn" type="button">⛶ Fullscreen</button>
+    </div>
     <div class="badge" id="sunControl">
       <span id="timeLabel">Sunrise</span>
-      <input id="sunSlider" type="range" min="0" max="1" step="0.005" value="0.12" />
+      <input id="sunSlider" type="range" min="0" max="1" step="0.005" value="0.16" />
     </div>
   </div>
-  <div id="footerHint">4 Catch Lanes (amber) + 1 Truck Lane (blue) · Slide to scrub Dawn → Noon → Sunset</div>
+  <div id="footerHint">Tap anywhere for fullscreen landscape · 4 Catch Lanes (amber) + 1 Truck Lane (blue)</div>
 
   <script type="module">
     import * as THREE from 'three';
 
     // ---------------------------------------------------------
-    // 1. Renderer, Scene & Fog
+    // 0. Fullscreen + Landscape Lock (Mobile Chrome requires tap)
+    // ---------------------------------------------------------
+    const fsBtn = document.getElementById('fsBtn');
+    function enterFullscreenLandscape() {
+      const el = document.documentElement;
+      if (!document.fullscreenElement && el.requestFullscreen) {
+        el.requestFullscreen()
+          .then(() => {
+            if (screen.orientation && screen.orientation.lock) {
+              screen.orientation.lock('landscape').catch(() => {});
+            }
+          })
+          .catch(() => {});
+      }
+    }
+    window.addEventListener('pointerdown', enterFullscreenLandscape, { once: true });
+    fsBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!document.fullscreenElement) {
+        enterFullscreenLandscape();
+      } else if (document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+    document.addEventListener('fullscreenchange', () => {
+      fsBtn.textContent = document.fullscreenElement ? '✕ Exit FS' : '⛶ Fullscreen';
+    });
+
+    // ---------------------------------------------------------
+    // 1. Renderer, Scene & Atmospheric Fog (Tuned for Mobile)
     // ---------------------------------------------------------
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); // Cooler mobile GPU
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap; // Lighter than PCFSoftShadowMap
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.08;
     document.body.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const fog = new THREE.FogExp2(0xd8b498, 0.018);
+    const fog = new THREE.FogExp2(0xdcb89e, 0.014);
     scene.fog = fog;
 
     // ---------------------------------------------------------
-    // 2. Pak Haji's Slightly Elevated POV Camera
+    // 2. Pak Haji's Elevated Landscape POV
     // ---------------------------------------------------------
-    const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 220);
-    camera.position.set(1.2, 3.6, 13.5);
-    camera.lookAt(0.8, 1.5, -2.0);
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 260);
+    camera.position.set(1.0, 3.8, 15.2);
+    camera.lookAt(0.8, 2.2, -2.5);
 
     // ---------------------------------------------------------
     // 3. Lighting (Sunrise -> Noon -> Sunset)
     // ---------------------------------------------------------
-    const hemiLight = new THREE.HemisphereLight(0xffe0b2, 0x3b4d2e, 0.65);
+    const hemiLight = new THREE.HemisphereLight(0xffe6c4, 0x3b4f2d, 0.82);
     scene.add(hemiLight);
 
-    const sunLight = new THREE.DirectionalLight(0xffcf96, 2.6);
+    const sunLight = new THREE.DirectionalLight(0xffcf96, 2.4);
     sunLight.castShadow = true;
-    sunLight.shadow.mapSize.set(1024, 1024);
+    sunLight.shadow.mapSize.set(512, 512); // Fast mobile shadow map
     sunLight.shadow.camera.near = 2;
     sunLight.shadow.camera.far = 65;
-    const d = 14;
+    const d = 15;
     sunLight.shadow.camera.left = -d;
     sunLight.shadow.camera.right = d;
     sunLight.shadow.camera.top = d;
@@ -118,46 +206,41 @@
     sunLight.shadow.bias = -0.0005;
     scene.add(sunLight);
 
-    // Visible sun disc behind Gunung Salak
     const sunDisc = new THREE.Mesh(
-      new THREE.SphereGeometry(3.2, 20, 20),
-      new THREE.MeshBasicMaterial({ color: 0xffe4a8, fog: false })
+      new THREE.SphereGeometry(3.4, 20, 20),
+      new THREE.MeshBasicMaterial({ color: 0xffe8b5, fog: false })
     );
     scene.add(sunDisc);
 
     // ---------------------------------------------------------
-    // 4. Gunung Salak Panoramic Backdrop (Procedural Silhouette)
+    // 4. Gunung Salak Panoramic Backdrop
     // ---------------------------------------------------------
     function createGunungSalakTexture() {
       const c = document.createElement('canvas');
       c.width = 1024;
       c.height = 512;
       const ctx = c.getContext('2d');
-
-      // Transparent sky so scene.background / fog shows cleanly
       ctx.clearRect(0, 0, c.width, c.height);
 
-      // Far misty ridge
-      ctx.fillStyle = '#4a5568';
+      ctx.fillStyle = '#4f5d70';
       ctx.beginPath();
       ctx.moveTo(0, 512);
-      ctx.lineTo(0, 340);
-      ctx.bezierCurveTo(180, 290, 280, 330, 420, 250);
-      ctx.lineTo(520, 175); // Peak 1
-      ctx.lineTo(585, 220); // Saddle
-      ctx.lineTo(660, 190); // Peak 2 (Gunung Salak double-peak silhouette)
-      ctx.bezierCurveTo(790, 260, 910, 300, 1024, 325);
+      ctx.lineTo(0, 355);
+      ctx.bezierCurveTo(160, 315, 290, 330, 410, 265);
+      ctx.lineTo(505, 165);
+      ctx.lineTo(575, 222);
+      ctx.lineTo(655, 185);
+      ctx.bezierCurveTo(780, 255, 900, 315, 1024, 340);
       ctx.lineTo(1024, 512);
       ctx.closePath();
       ctx.fill();
 
-      // Closer plantation hill terraces
-      ctx.fillStyle = '#2d4030';
+      ctx.fillStyle = '#33492e';
       ctx.beginPath();
       ctx.moveTo(0, 512);
-      ctx.lineTo(0, 390);
-      ctx.bezierCurveTo(220, 340, 380, 405, 580, 355);
-      ctx.bezierCurveTo(780, 310, 920, 385, 1024, 360);
+      ctx.lineTo(0, 405);
+      ctx.bezierCurveTo(210, 360, 380, 415, 580, 370);
+      ctx.bezierCurveTo(780, 335, 910, 395, 1024, 375);
       ctx.lineTo(1024, 512);
       ctx.closePath();
       ctx.fill();
@@ -167,7 +250,7 @@
       return tex;
     }
 
-    const backdropGeo = new THREE.CylinderGeometry(58, 58, 28, 48, 1, true, Math.PI * 0.65, Math.PI * 0.7);
+    const backdropGeo = new THREE.CylinderGeometry(72, 72, 34, 48, 1, true, Math.PI * 0.55, Math.PI * 0.9);
     const backdropMat = new THREE.MeshBasicMaterial({
       map: createGunungSalakTexture(),
       transparent: true,
@@ -175,36 +258,34 @@
       fog: true
     });
     const mountainBackdrop = new THREE.Mesh(backdropGeo, backdropMat);
-    mountainBackdrop.position.set(0, 11.5, -6);
+    mountainBackdrop.position.set(0, 12.0, -6);
     scene.add(mountainBackdrop);
 
     // ---------------------------------------------------------
     // 5. Foreground Terrain & Worn Dirt Running Track
     // ---------------------------------------------------------
-    const groundGeo = new THREE.PlaneGeometry(56, 40, 40, 30);
+    const groundGeo = new THREE.PlaneGeometry(76, 48, 40, 28);
     groundGeo.rotateX(-Math.PI / 2);
 
-    // Subtle organic undulation outside Joko's flat dirt lane
     const pos = groundGeo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const z = pos.getZ(i);
       const distFromLane = Math.abs(z);
       if (distFromLane > 1.8) {
-        const bump = (Math.sin(x * 0.25) * Math.cos(z * 0.3) * 0.28) * Math.min((distFromLane - 1.8) / 4, 1);
+        const bump = (Math.sin(x * 0.22) * Math.cos(z * 0.28) * 0.32) * Math.min((distFromLane - 1.8) / 4.5, 1);
         pos.setY(i, bump);
       }
     }
     groundGeo.computeVertexNormals();
 
-    // Procedural soil + dirt track texture
     const groundCanvas = document.createElement('canvas');
     groundCanvas.width = 512;
     groundCanvas.height = 512;
     const gctx = groundCanvas.getContext('2d');
-    gctx.fillStyle = '#3f5228'; // mossy plantation base
+    gctx.fillStyle = '#384c22';
     gctx.fillRect(0, 0, 512, 512);
-    // Worn dirt corridor across the middle
+
     const grad = gctx.createLinearGradient(0, 215, 0, 297);
     grad.addColorStop(0, 'rgba(98, 74, 48, 0)');
     grad.addColorStop(0.25, '#6b4f32');
@@ -218,7 +299,7 @@
     groundTex.colorSpace = THREE.SRGBColorSpace;
     const groundMat = new THREE.MeshStandardMaterial({
       map: groundTex,
-      roughness: 0.92,
+      roughness: 0.94,
       metalness: 0.0
     });
     const ground = new THREE.Mesh(groundGeo, groundMat);
@@ -227,7 +308,6 @@
 
     // ---------------------------------------------------------
     // 6. 4 + 1 Discrete Static Lane Markers
-    //    4 catch lanes (left/center) + 1 truck unload lane (right)
     // ---------------------------------------------------------
     const laneXs = [-6.0, -2.5, 1.0, 4.5, 8.2];
     laneXs.forEach((x, idx) => {
@@ -245,126 +325,293 @@
     });
 
     // ---------------------------------------------------------
-    // 7. Instanced Wind-Swaying Grass (single draw call)
+    // 7. Mobile-Tuned Sunshine-Style Tapered Meadow Grass
+    //    14,000 slightly wider blades = lush look, ~45% less overdraw
     // ---------------------------------------------------------
-    const GRASS_COUNT = 18000;
-    const bladeGeo = new THREE.PlaneGeometry(0.075, 0.65, 1, 2);
-    bladeGeo.translate(0, 0.325, 0); // pivot at ground
+    function createTaperedBladeGeometry() {
+      const segs = 3;
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+
+      const widths = [0.072, 0.052, 0.026, 0.0];
+      const heights = [0.0, 0.24, 0.50, 0.76];
+      const bends = [0.0, 0.02, 0.07, 0.15];
+
+      for (let i = 0; i <= segs; i++) {
+        const y = heights[i];
+        const w = widths[i] * 0.5;
+        const z = bends[i];
+        const v = i / segs;
+
+        if (i < segs) {
+          positions.push(-w, y, z, w, y, z);
+          uvs.push(0, v, 1, v);
+        } else {
+          positions.push(0, y, z);
+          uvs.push(0.5, v);
+        }
+      }
+
+      indices.push(0, 1, 2, 1, 3, 2);
+      indices.push(2, 3, 4, 3, 5, 4);
+      indices.push(4, 5, 6);
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    const GRASS_COUNT = 14000;
+    const bladeGeo = createTaperedBladeGeometry();
 
     const grassUniforms = {
       uTime: { value: 0 },
-      uBaseColor: { value: new THREE.Color(0x283d1a) },
-      uTipColor: { value: new THREE.Color(0x7ca642) }
+      uSunColor: { value: new THREE.Color(0xffcf96) },
+      uBaseColor: { value: new THREE.Color(0x1f3314) },
+      uTipColor: { value: new THREE.Color(0x82a636) },
+      uDryColor: { value: new THREE.Color(0xc4ab4e) }
     };
 
     const grassMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
     grassMat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = grassUniforms.uTime;
+      shader.uniforms.uSunColor = grassUniforms.uSunColor;
       shader.uniforms.uBaseColor = grassUniforms.uBaseColor;
       shader.uniforms.uTipColor = grassUniforms.uTipColor;
+      shader.uniforms.uDryColor = grassUniforms.uDryColor;
 
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
           `#include <common>
           uniform float uTime;
-          varying float vHeight;`
+          attribute float aDryness;
+          attribute float aLean;
+          varying float vHeight;
+          varying float vDryness;`
         )
         .replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
           vHeight = uv.y;
+          vDryness = aDryness;
           vec4 worldInst = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-          float gust = sin(uTime * 1.6 + worldInst.x * 0.45 + worldInst.z * 0.3) * 0.14;
-          float flutter = sin(uTime * 3.8 + worldInst.x * 1.7) * 0.05;
-          transformed.x += (gust + flutter) * (uv.y * uv.y);
-          transformed.z += gust * 0.35 * (uv.y * uv.y);`
+          float broadWind = sin(uTime * 1.4 + worldInst.x * 0.25 + worldInst.z * 0.22) * 0.16;
+          float gust = sin(uTime * 2.9 + worldInst.x * 0.7 - worldInst.z * 0.45) * 0.07;
+          float bend = (uv.y * uv.y);
+          transformed.x += (broadWind + gust + aLean) * bend;
+          transformed.z += (broadWind * 0.45) * bend;`
         );
 
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
           `#include <common>
+          uniform vec3 uSunColor;
           uniform vec3 uBaseColor;
           uniform vec3 uTipColor;
-          varying float vHeight;`
+          uniform vec3 uDryColor;
+          varying float vHeight;
+          varying float vDryness;`
         )
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-          diffuseColor.rgb *= mix(uBaseColor, uTipColor, vHeight);`
+          vec3 greenTip = mix(uTipColor, uDryColor, vDryness * 0.72);
+          vec3 bladeColor = mix(uBaseColor, greenTip, pow(vHeight, 0.75));
+          bladeColor += uSunColor * (pow(vHeight, 2.4) * 0.24);
+          diffuseColor.rgb = bladeColor;`
         );
     };
 
     const grassMesh = new THREE.InstancedMesh(bladeGeo, grassMat, GRASS_COUNT);
+    const drynessAttr = new Float32Array(GRASS_COUNT);
+    const leanAttr = new Float32Array(GRASS_COUNT);
+
     const dummy = new THREE.Object3D();
     let placed = 0;
 
     while (placed < GRASS_COUNT) {
-      const x = (Math.random() - 0.5) * 44;
-      const z = (Math.random() - 0.5) * 28;
-      // Skip Joko's worn dirt lane to save GPU fill rate & keep lanes readable
-      if (Math.abs(z) < 1.35 && x > -9 && x < 11) continue;
+      const x = (Math.random() - 0.5) * 54;
+      const z = (Math.random() - 0.5) * 32;
+      if (Math.abs(z) < 1.28 && x > -9.2 && x < 11.2) continue;
 
       dummy.position.set(x, 0, z);
-      dummy.rotation.y = Math.random() * Math.PI;
-      const s = 0.65 + Math.random() * 0.9;
-      dummy.scale.set(1, s, 1);
+      dummy.rotation.y = Math.random() * Math.PI * 2;
+      const s = 0.6 + Math.random() * 0.85;
+      dummy.scale.set(0.9 + Math.random() * 0.4, s, 1.0);
       dummy.updateMatrix();
       grassMesh.setMatrixAt(placed, dummy.matrix);
+
+      const patch = (Math.sin(x * 0.28) * Math.cos(z * 0.31) + 1.0) * 0.5;
+      drynessAttr[placed] = Math.min(1.0, Math.max(0.0, patch * 0.65 + Math.random() * 0.35));
+      leanAttr[placed] = (Math.random() - 0.5) * 0.14;
       placed++;
     }
+
+    bladeGeo.setAttribute('aDryness', new THREE.InstancedBufferAttribute(drynessAttr, 1));
+    bladeGeo.setAttribute('aLean', new THREE.InstancedBufferAttribute(leanAttr, 1));
     scene.add(grassMesh);
 
     // ---------------------------------------------------------
-    // 8. 4 Procedural Hero Durian Trees (Swaying Canopies)
+    // 8. Authentic Tall Durian Trees (Trunks cast shadow, leaf cards do not)
     // ---------------------------------------------------------
+    function createDurianBarkTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#8b8378';
+      ctx.fillRect(0, 0, 256, 512);
+
+      for (let i = 0; i < 420; i++) {
+        const x = Math.random() * 256;
+        const y = Math.random() * 512;
+        const h = 12 + Math.random() * 48;
+        ctx.fillStyle = Math.random() > 0.4 ? 'rgba(65, 58, 50, 0.28)' : 'rgba(175, 170, 158, 0.22)';
+        ctx.fillRect(x, y, 2 + Math.random() * 3, h);
+      }
+      const mossGrad = ctx.createLinearGradient(0, 380, 0, 512);
+      mossGrad.addColorStop(0, 'rgba(68, 92, 42, 0)');
+      mossGrad.addColorStop(1, 'rgba(60, 86, 36, 0.55)');
+      ctx.fillStyle = mossGrad;
+      ctx.fillRect(0, 380, 256, 132);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createDurianLeafClusterTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 256, 256);
+
+      for (let i = 0; i < 38; i++) {
+        const angle = (i / 38) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+        const dist = 18 + Math.random() * 68;
+        const lx = 128 + Math.cos(angle) * dist;
+        const ly = 128 + Math.sin(angle) * dist;
+        const leafLen = 28 + Math.random() * 20;
+        const leafWid = 8 + Math.random() * 5;
+
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(angle + (Math.random() - 0.5) * 0.5);
+
+        const greens = ['#355926', '#466e30', '#5a7f34', '#2a471f', '#6b7d33'];
+        ctx.fillStyle = greens[Math.floor(Math.random() * greens.length)];
+
+        ctx.beginPath();
+        ctx.ellipse(0, 0, leafLen * 0.5, leafWid * 0.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const barkTex = createDurianBarkTexture();
+    const barkMat = new THREE.MeshStandardMaterial({
+      map: barkTex,
+      roughness: 0.92,
+      metalness: 0.0
+    });
+
+    const leafClusterTex = createDurianLeafClusterTexture();
+    const leafCardMat = new THREE.MeshStandardMaterial({
+      map: leafClusterTex,
+      alphaTest: 0.42,
+      side: THREE.DoubleSide,
+      roughness: 0.72,
+      metalness: 0.0
+    });
+
     const swayingCanopies = [];
-    const barkMat = new THREE.MeshStandardMaterial({ color: 0x4e3929, roughness: 0.95 });
-    const leafColors = [0x2f5425, 0x3b662b, 0x26451e];
 
     for (let i = 0; i < 4; i++) {
       const tree = new THREE.Group();
-      tree.position.set(laneXs[i], 0, -2.9);
+      tree.position.set(laneXs[i], 0, -3.2);
 
-      // Tapered trunk slightly leaning over the catch lane
-      const trunkHeight = 6.2 + (i % 2) * 0.8;
+      const trunkHeight = 7.4 + (i % 2) * 1.1;
+
       const trunk = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.24, 0.48, trunkHeight, 9),
+        new THREE.CylinderGeometry(0.18, 0.34, trunkHeight, 10),
         barkMat
       );
       trunk.position.y = trunkHeight * 0.5;
-      trunk.rotation.x = 0.14;
+      trunk.rotation.x = 0.06;
       trunk.castShadow = true;
       trunk.receiveShadow = true;
       tree.add(trunk);
 
-      // Multi-cluster durian canopy overhanging z=0 drop zone
-      const canopyGroup = new THREE.Group();
-      canopyGroup.position.set(0, trunkHeight - 0.3, 1.35);
+      for (let r = 0; r < 5; r++) {
+        const angle = (r / 5) * Math.PI * 2 + i * 0.7;
+        const root = new THREE.Mesh(
+          new THREE.ConeGeometry(0.24, 1.35, 5),
+          barkMat
+        );
+        root.position.set(Math.cos(angle) * 0.28, 0.52, Math.sin(angle) * 0.28);
+        root.rotation.z = -Math.cos(angle) * 0.42;
+        root.rotation.x = Math.sin(angle) * 0.42;
+        root.castShadow = true;
+        tree.add(root);
+      }
 
-      const clusterOffsets = [
-        [0, 0.5, 0, 2.2],
-        [-1.3, 0.0, -0.3, 1.65],
-        [1.35, 0.1, 0.2, 1.75],
-        [0.1, 0.3, 1.15, 1.5],
-        [-0.4, 1.35, 0.1, 1.6]
+      const canopyGroup = new THREE.Group();
+      canopyGroup.position.set(0, trunkHeight - 0.5, 0.45);
+
+      const branchDefs = [
+        [-1.9, 0.9, 0.6, 2.3, 0.09],
+        [2.0, 0.7, 0.5, 2.4, 0.09],
+        [-0.8, 1.7, -0.9, 2.1, 0.08],
+        [1.1, 1.6, 0.9, 2.0, 0.08],
+        [0.0, 2.1, 0.1, 2.2, 0.09],
+        [-1.4, 1.3, 1.2, 1.9, 0.07],
+        [1.5, 1.1, -0.8, 1.9, 0.07]
       ];
-      clusterOffsets.forEach(([ox, oy, oz, r], ci) => {
-        const foliageMat = new THREE.MeshStandardMaterial({
-          color: leafColors[ci % leafColors.length],
-          roughness: 0.82
-        });
-        const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), foliageMat);
-        puff.position.set(ox, oy, oz);
-        puff.scale.set(1.15, 0.72, 1.0);
-        puff.castShadow = true;
-        puff.receiveShadow = true;
-        canopyGroup.add(puff);
+
+      branchDefs.forEach(([bx, by, bz, len, rad]) => {
+        const branch = new THREE.Mesh(
+          new THREE.CylinderGeometry(rad * 0.55, rad, len, 6),
+          barkMat
+        );
+        branch.position.set(bx * 0.48, by * 0.48, bz * 0.48);
+        branch.lookAt(bx * 2, by * 2, bz * 2);
+        branch.rotateX(Math.PI / 2);
+        canopyGroup.add(branch);
+
+        const cardGeo = new THREE.PlaneGeometry(2.6, 2.4);
+        for (let c = 0; c < 4; c++) {
+          const card = new THREE.Mesh(cardGeo, leafCardMat);
+          card.position.set(
+            bx + (Math.random() - 0.5) * 0.9,
+            by + (Math.random() - 0.5) * 0.55,
+            bz + (Math.random() - 0.5) * 0.8
+          );
+          card.rotation.set(
+            (Math.random() - 0.5) * 0.85,
+            (c / 4) * Math.PI + Math.random() * 0.4,
+            (Math.random() - 0.5) * 0.6
+          );
+          card.castShadow = false; // Saves heavy alpha-test shadow cost on mobile
+          card.receiveShadow = true;
+          canopyGroup.add(card);
+        }
       });
 
       tree.add(canopyGroup);
-      swayingCanopies.push({ group: canopyGroup, phase: i * 1.35 });
+      swayingCanopies.push({ group: canopyGroup, phase: i * 1.4 });
       scene.add(tree);
     }
 
@@ -374,22 +621,21 @@
     const sunSlider = document.getElementById('sunSlider');
     const timeLabel = document.getElementById('timeLabel');
 
-    const cDawn = new THREE.Color(0xdc9a7c);
-    const cNoon = new THREE.Color(0x9ec5e6);
+    const cDawn = new THREE.Color(0xdca082);
+    const cNoon = new THREE.Color(0x9bc4e8);
     const cSunset = new THREE.Color(0xd97343);
 
-    const sunDawn = new THREE.Color(0xffb570);
+    const sunDawn = new THREE.Color(0xffb878);
     const sunNoon = new THREE.Color(0xfff6e5);
     const sunSunset = new THREE.Color(0xff6b35);
 
     function updateSun(t) {
-      // Sweep arc from left sunrise (0) -> overhead noon (0.5) -> right sunset (1)
       const angle = Math.PI * (0.08 + t * 0.84);
-      const sx = Math.cos(angle) * 42;
-      const sy = Math.sin(angle) * 28 + 1.5;
-      const sz = -46;
+      const sx = Math.cos(angle) * 48;
+      const sy = Math.sin(angle) * 32 + 2.0;
+      const sz = -52;
 
-      sunLight.position.set(sx * 0.7, sy * 0.9, -22);
+      sunLight.position.set(sx * 0.65, sy * 0.9, -20);
       sunDisc.position.set(sx, sy, sz);
 
       let skyColor, lColor;
@@ -406,8 +652,9 @@
       scene.background = skyColor;
       fog.color.copy(skyColor);
       sunLight.color.copy(lColor);
-      sunLight.intensity = 1.6 + Math.sin(angle) * 1.3;
+      sunLight.intensity = 1.65 + Math.sin(angle) * 1.25;
       sunDisc.material.color.copy(lColor).offsetHSL(0, 0, 0.12);
+      grassUniforms.uSunColor.value.copy(lColor);
 
       if (t < 0.3) timeLabel.textContent = 'Sunrise';
       else if (t < 0.7) timeLabel.textContent = 'Midday';
@@ -424,7 +671,7 @@
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     });
 
     const clock = new THREE.Clock();
@@ -433,8 +680,8 @@
       grassUniforms.uTime.value = elapsed;
 
       swayingCanopies.forEach(({ group, phase }) => {
-        group.rotation.z = Math.sin(elapsed * 1.1 + phase) * 0.03;
-        group.rotation.x = Math.cos(elapsed * 0.8 + phase) * 0.02;
+        group.rotation.z = Math.sin(elapsed * 0.95 + phase) * 0.025;
+        group.rotation.x = Math.cos(elapsed * 0.75 + phase) * 0.015;
       });
 
       renderer.render(scene, camera);
@@ -442,3 +689,4 @@
   </script>
 </body>
 </html>
+
