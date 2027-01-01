@@ -113,7 +113,7 @@
 
 
   <div id="hud">
-    <div class="badge"><strong>DurianFarm 3D</strong> · Pak Haji POV · v2.2-orchard-bg-ground-cut</div>
+    <div class="badge"><strong>DurianFarm 3D</strong> · Pak Haji POV · v2.2.1-orchard-bg-fix</div>
     <div class="badge" id="sunControl">
       <span id="timeLabel">Sunrise</span>
       <input id="sunSlider" type="range" min="0" max="1" step="0.005" value="0.16" />
@@ -266,7 +266,6 @@
     const groundMat = new THREE.MeshStandardMaterial({
       map: groundTex,
       roughness: 0.94,
-      metalness: 0.0
       metalness: 0.0,
       transparent: true
     });
