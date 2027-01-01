@@ -113,7 +113,7 @@
 
 
   <div id="hud">
-    <div class="badge"><strong>DurianFarm 3D</strong> · Pak Haji POV · v2.2.1-orchard-bg-fix</div>
+    <div class="badge"><strong>DurianFarm 3D</strong> · Pak Haji POV · v2.2.2-orchard-bg-align</div>
     <div class="badge" id="sunControl">
       <span id="timeLabel">Sunrise</span>
       <input id="sunSlider" type="range" min="0" max="1" step="0.005" value="0.16" />
@@ -207,7 +207,9 @@
     const texLoader = new THREE.TextureLoader();
     const bgTex = texLoader.load('./textures/orchard_bg.jpg');
     bgTex.colorSpace = THREE.SRGBColorSpace;
-    const backdropGeo = new THREE.CylinderGeometry(78, 78, 56, 64, 1, true, Math.PI * 0.55, Math.PI * 0.9);
+    bgTex.wrapS = THREE.ClampToEdgeWrapping;
+    bgTex.wrapT = THREE.ClampToEdgeWrapping;
+    const backdropGeo = new THREE.CylinderGeometry(78, 78, 44, 64, 1, true, Math.PI * 0.55, Math.PI * 0.9);
     const backdropMat = new THREE.MeshBasicMaterial({
       map: bgTex,
       color: 0xffffff,
@@ -215,7 +217,7 @@
       fog: false
     });
     const mountainBackdrop = new THREE.Mesh(backdropGeo, backdropMat);
-    mountainBackdrop.position.set(0, 6.0, -6);
+    mountainBackdrop.position.set(0, -8.5, -6);
     scene.add(mountainBackdrop);
 
 
