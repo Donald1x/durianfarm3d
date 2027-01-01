@@ -113,7 +113,7 @@
 
 
   <div id="hud">
-    <div class="badge"><strong>DurianFarm 3D</strong> · Pak Haji POV · v2.2.5-orchard-bg-nudge</div>
+    <div class="badge"><strong>DurianFarm 3D</strong> · Pak Haji POV · v2.2.6-orchard-bg-nudge</div>
     <div class="badge" id="sunControl">
       <span id="timeLabel">Sunrise</span>
       <input id="sunSlider" type="range" min="0" max="1" step="0.005" value="0.16" />
@@ -217,7 +217,7 @@
       fog: false
     });
     const mountainBackdrop = new THREE.Mesh(backdropGeo, backdropMat);
-    mountainBackdrop.position.set(0, -5.2, -6);
+    mountainBackdrop.position.set(0, -6.05, -6);
     scene.add(mountainBackdrop);
 
 
@@ -736,7 +736,7 @@
       sunDisc.material.color.copy(lColor).offsetHSL(0, 0, 0.12);
       grassUniforms.uSunColor.value.copy(lColor);
       // Tint the static orchard_bg.jpg backdrop to match the active time of day
-      const bgTint = new THREE.Color(0xffffff).lerp(lColor, 0.35);
+      const bgTint = new THREE.Color(0xffffff).lerp(lColor, 0.45);
       backdropMat.color.copy(bgTint);
 
 
