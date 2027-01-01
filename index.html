@@ -113,7 +113,7 @@
 
 
   <div id="hud">
-    <div class="badge"><strong>DurianFarm 3D</strong> · Pak Haji POV · v1.9-flora-wind-blend</div>
+    <div class="badge"><strong>DurianFarm 3D</strong> · Pak Haji POV · v1.9.1v1.9.1-grass-wave-fix</div>
     <div class="badge" id="sunControl">
       <span id="timeLabel">Sunrise</span>
       <input id="sunSlider" type="range" min="0" max="1" step="0.005" value="0.16" />
@@ -427,6 +427,8 @@
     });
     grassMat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = grassUniforms.uTime;
+      shader.uniforms.uWindDir = grassUniforms.uWindDir;
+      shader.uniforms.uWindDir = grassUniforms.uWindDir;
       shader.uniforms.uSunColor = grassUniforms.uSunColor;
       shader.uniforms.uBaseColor = grassUniforms.uBaseColor;
       shader.uniforms.uTipColor = grassUniforms.uTipColor;
@@ -439,7 +441,6 @@
           `#include <common>
           uniform float uTime;
           uniform vec2 uWindDir;
-          uniform float uTime;
           attribute float aDryness;
           attribute float aLean;
           varying float vHeight;
