@@ -98,8 +98,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
       }
     }
   </script>
@@ -113,7 +113,7 @@
 
 
   <div id="hud">
-    <div class="badge"><strong>DurianFarm 3D</strong> · Pak Haji POV · v1.6-flora-grass</div>
+    <div class="badge"><strong>DurianFarm 3D</strong> · Pak Haji POV · v1.8-flora-r188</div>
     <div class="badge" id="sunControl">
       <span id="timeLabel">Sunrise</span>
       <input id="sunSlider" type="range" min="0" max="1" step="0.005" value="0.16" />
@@ -126,6 +126,7 @@
   <script type="module">
     import * as THREE from 'three';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
     import { loadFloraTree } from './floraTree.js';
 
 
@@ -151,6 +152,16 @@
     const scene = new THREE.Scene();
     const fog = new THREE.FogExp2(0xdcb89e, 0.015);
     scene.fog = fog;
+
+
+    // Subtle IBL environment (from example.html) so PBR bark/leaf maps read naturally
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envScene = new RoomEnvironment();
+    const envTarget = pmrem.fromScene(envScene, 0.04);
+    scene.environment = envTarget.texture;
+    scene.environmentIntensity = 0.45;
+    envScene.dispose();
+    pmrem.dispose();
 
 
     // ---------------------------------------------------------
@@ -681,25 +692,29 @@
     }
 
 
-    // Load flora trees using floraTree.js shader pipeline with procedural fallback
+    // Load 4 distinct flora trees using floraTree.js's real API:
+    // loadFloraTree(new GLTFLoader(), baseUrl, options)
+    // Do NOT clone() the returned group — call loadFloraTree once per tree so wind & shadows stay intact.
     const treeRotations = [0.2, 1.8, 3.4, 5.1];
     const treeScales = [0.95, 1.04, 0.98, 1.08];
-    if (typeof loadFloraTree === 'function') {
-      for (let i = 0; i < 4; i++) {
-        loadFloraTree({
-          lodUrl: './lod2.glb',
-          position: [laneXs[i], 0, -3.2],
-          rotationY: treeRotations[i],
-          scale: treeScales[i],
-          scene: scene
-        }).then((floraInstance) => {
-          floraTrees.push(floraInstance);
-          fallbackTreesGroup.visible = false;
-        }).catch((err) => {
-          console.warn('loadFloraTree failed, keeping fallback trees:', err);
-        });
-      }
-    }
+    const floraLoader = new GLTFLoader();
+    Promise.all(
+      laneXs.slice(0, 4).map((x, i) =>
+        loadFloraTree(floraLoader, './', { wind: 1.0, translucency: 0.45 })
+          .then((tree) => {
+            tree.position.set(x, 0, -3.2);
+            tree.rotation.y = treeRotations[i];
+            const sc = treeScales[i];
+            tree.scale.set(sc, sc, sc);
+            scene.add(tree);
+            floraTrees.push(tree);
+          })
+      )
+    ).then(() => {
+      fallbackTreesGroup.visible = false;
+    }).catch((err) => {
+      console.warn('loadFloraTree failed, keeping fallback trees:', err);
+    });
 
 
     // ---------------------------------------------------------
