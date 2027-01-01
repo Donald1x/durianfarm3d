@@ -113,7 +113,7 @@
 
 
   <div id="hud">
-    <div class="badge"><strong>DurianFarm 3D</strong> · Pak Haji POV · v1.5.3-grass-fix</div>
+    <div class="badge"><strong>DurianFarm 3D</strong> · Pak Haji POV · v1.6-flora-grass</div>
     <div class="badge" id="sunControl">
       <span id="timeLabel">Sunrise</span>
       <input id="sunSlider" type="range" min="0" max="1" step="0.005" value="0.16" />
@@ -126,6 +126,7 @@
   <script type="module">
     import * as THREE from 'three';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { loadFloraTree } from './floraTree.js';
 
 
     // Attempt landscape lock where supported (works best in fullscreen/PWA on Android)
@@ -365,16 +366,16 @@
     }
 
 
-    const GRASS_COUNT = 42000;
+    const GRASS_COUNT = 68000;
     const bladeGeo = createTaperedBladeGeometry();
 
 
     const grassUniforms = {
       uTime: { value: 0 },
       uSunColor: { value: new THREE.Color(0xffcf96) },
-      uBaseColor: { value: new THREE.Color(0x1a2b12) },
-      uTipColor: { value: new THREE.Color(0x5f822b) },
-      uDryColor: { value: new THREE.Color(0x9b8c42) }
+      uBaseColor: { value: new THREE.Color(0x2f4d1e) },
+      uTipColor: { value: new THREE.Color(0x7ca63a) },
+      uDryColor: { value: new THREE.Color(0xb8a34c) }
     };
 
 
@@ -400,6 +401,11 @@
           attribute float aLean;
           varying float vHeight;
           varying float vDryness;`
+        )
+        .replace(
+          '#include <beginnormal_vertex>',
+          `#include <beginnormal_vertex>
+          objectNormal = vec3(0.0, 1.0, 0.0);`
         )
         .replace(
           '#include <begin_vertex>',
@@ -429,9 +435,9 @@
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-          vec3 greenTip = mix(uTipColor, uDryColor, vDryness * 0.65);
-          vec3 bladeColor = mix(uBaseColor, greenTip, pow(vHeight, 0.8));
-          bladeColor += uSunColor * (pow(vHeight, 2.8) * 0.14);
+          vec3 greenTip = mix(uTipColor, uDryColor, vDryness * 0.55);
+          vec3 bladeColor = mix(uBaseColor, greenTip, pow(vHeight, 0.72));
+          bladeColor += uSunColor * (pow(vHeight, 2.2) * 0.20);
           diffuseColor.rgb = bladeColor;`
         );
     };
@@ -448,8 +454,14 @@
 
 
     while (placed < GRASS_COUNT) {
-      const x = (Math.random() - 0.5) * 54;
-      const z = (Math.random() - 0.5) * 32;
+      let x, z;
+      if (Math.random() < 0.65) {
+        x = -18 + Math.random() * 38;
+        z = 0.85 + Math.random() * 13.65;
+      } else {
+        x = (Math.random() - 0.5) * 54;
+        z = (Math.random() - 0.5) * 32;
+      }
       // Keep Joko's dirt corridor clear
       if (Math.abs(z) < 0.85 && x > -7.5 && x < 9.5) continue;
 
@@ -669,57 +681,25 @@
     }
 
 
-    // Load gum_scribbly_s1 lod2.glb and place 4 rotated/scaled instances
-    const treeLoader = new GLTFLoader();
+    // Load flora trees using floraTree.js shader pipeline with procedural fallback
     const treeRotations = [0.2, 1.8, 3.4, 5.1];
     const treeScales = [0.95, 1.04, 0.98, 1.08];
-    treeLoader.load(
-      './lod2.glb',
-      (gltf) => {
-        const template = gltf.scene;
-        template.traverse((obj) => {
-          if (obj.isMesh) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
-            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-            mats.forEach((mat) => {
-              if (!mat) return;
-              const n = (mat.name || '').toLowerCase();
-              if (n.includes('trunk')) {
-                mat.emissiveIntensity = 0.0;
-                mat.roughness = 0.92;
-                mat.needsUpdate = true;
-              } else if (n.includes('canopy') || n.includes('fringe') || mat.map) {
-                mat.alphaTest = 0.45;
-                mat.transparent = false;
-                mat.depthWrite = true;
-                mat.side = THREE.DoubleSide;
-                mat.needsUpdate = true;
-              }
-            });
-          }
+    if (typeof loadFloraTree === 'function') {
+      for (let i = 0; i < 4; i++) {
+        loadFloraTree({
+          lodUrl: './lod2.glb',
+          position: [laneXs[i], 0, -3.2],
+          rotationY: treeRotations[i],
+          scale: treeScales[i],
+          scene: scene
+        }).then((floraInstance) => {
+          floraTrees.push(floraInstance);
+          fallbackTreesGroup.visible = false;
+        }).catch((err) => {
+          console.warn('loadFloraTree failed, keeping fallback trees:', err);
         });
-        for (let i = 0; i < 4; i++) {
-          const clone = template.clone(true);
-          clone.position.set(laneXs[i], 0, -3.2);
-          clone.rotation.y = treeRotations[i];
-          const sc = treeScales[i];
-          clone.scale.set(sc, sc, sc);
-          scene.add(clone);
-          swayingCanopies.push({ group: clone, phase: i * 1.4 });
-        }
-        // Hide procedural fallback trees once lod2.glb loads cleanly
-        swayingCanopies.forEach((entry) => {
-          if (entry.group.parent && entry.group.parent !== scene && entry.group.parent.isGroup) {
-            entry.group.parent.visible = false;
-          }
-        });
-      },
-      undefined,
-      (err) => {
-        console.warn('Could not load ./lod2.glb, keeping procedural fallback trees:', err);
       }
-    );
+    }
 
 
     // ---------------------------------------------------------
@@ -811,7 +791,7 @@
 
 
       // Update flora tree instances once loaded via floraTree.js
-      floraTrees.forEach((t) => { if (t.update) t.update(camera); });
+      floraTrees.forEach((t) => { if (t && t.update) t.update(elapsed); });
       swayingCanopies.forEach(({ group, phase }) => {
         group.rotation.z = Math.sin(elapsed * 0.95 + phase) * 0.025;
         group.rotation.x = Math.cos(elapsed * 0.75 + phase) * 0.015;
