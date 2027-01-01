@@ -15,6 +15,7 @@
     }
     canvas { display: block; width: 100vw; height: 100vh; }
 
+
     /* Minimal translucent HUD */
     #hud {
       position: fixed;
@@ -76,6 +77,7 @@
       white-space: nowrap;
     }
 
+
     /* Landscape-only overlay on portrait phones */
     #rotateOverlay {
       display: none;
@@ -105,6 +107,7 @@
     }
   </style>
 
+
   <script type="importmap">
     {
       "imports": {
@@ -120,6 +123,7 @@
     <p style="opacity:0.75; max-width:260px; font-size:14px;">DurianFarm 3D is designed for landscape view so all 4 catch lanes and the truck lane stay in frame.</p>
   </div>
 
+
   <div id="hud">
     <div class="hud-group">
       <div class="badge"><strong>DurianFarm 3D</strong> · v1.2</div>
@@ -132,8 +136,10 @@
   </div>
   <div id="footerHint">Tap anywhere for fullscreen landscape · 4 Catch Lanes (amber) + 1 Truck Lane (blue)</div>
 
+
   <script type="module">
     import * as THREE from 'three';
+
 
     // ---------------------------------------------------------
     // 0. Fullscreen + Landscape Lock (Mobile Chrome requires tap)
@@ -164,6 +170,7 @@
       fsBtn.textContent = document.fullscreenElement ? '✕ Exit FS' : '⛶ Fullscreen';
     });
 
+
     // ---------------------------------------------------------
     // 1. Renderer, Scene & Atmospheric Fog (Tuned for Mobile)
     // ---------------------------------------------------------
@@ -176,9 +183,11 @@
     renderer.toneMappingExposure = 1.08;
     document.body.appendChild(renderer.domElement);
 
+
     const scene = new THREE.Scene();
     const fog = new THREE.FogExp2(0xdcb89e, 0.014);
     scene.fog = fog;
+
 
     // ---------------------------------------------------------
     // 2. Pak Haji's Elevated Landscape POV
@@ -187,11 +196,13 @@
     camera.position.set(1.0, 3.8, 15.2);
     camera.lookAt(0.8, 2.2, -2.5);
 
+
     // ---------------------------------------------------------
     // 3. Lighting (Sunrise -> Noon -> Sunset)
     // ---------------------------------------------------------
     const hemiLight = new THREE.HemisphereLight(0xffe6c4, 0x3b4f2d, 0.82);
     scene.add(hemiLight);
+
 
     const sunLight = new THREE.DirectionalLight(0xffcf96, 2.4);
     sunLight.castShadow = true;
@@ -206,11 +217,13 @@
     sunLight.shadow.bias = -0.0005;
     scene.add(sunLight);
 
+
     const sunDisc = new THREE.Mesh(
       new THREE.SphereGeometry(3.4, 20, 20),
       new THREE.MeshBasicMaterial({ color: 0xffe8b5, fog: false })
     );
     scene.add(sunDisc);
+
 
     // ---------------------------------------------------------
     // 4. Gunung Salak Panoramic Backdrop
@@ -221,6 +234,7 @@
       c.height = 512;
       const ctx = c.getContext('2d');
       ctx.clearRect(0, 0, c.width, c.height);
+
 
       ctx.fillStyle = '#4f5d70';
       ctx.beginPath();
@@ -235,6 +249,7 @@
       ctx.closePath();
       ctx.fill();
 
+
       ctx.fillStyle = '#33492e';
       ctx.beginPath();
       ctx.moveTo(0, 512);
@@ -245,10 +260,12 @@
       ctx.closePath();
       ctx.fill();
 
+
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
       return tex;
     }
+
 
     const backdropGeo = new THREE.CylinderGeometry(72, 72, 34, 48, 1, true, Math.PI * 0.55, Math.PI * 0.9);
     const backdropMat = new THREE.MeshBasicMaterial({
@@ -261,11 +278,13 @@
     mountainBackdrop.position.set(0, 12.0, -6);
     scene.add(mountainBackdrop);
 
+
     // ---------------------------------------------------------
     // 5. Foreground Terrain & Worn Dirt Running Track
     // ---------------------------------------------------------
     const groundGeo = new THREE.PlaneGeometry(76, 48, 40, 28);
     groundGeo.rotateX(-Math.PI / 2);
+
 
     const pos = groundGeo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
@@ -279,12 +298,14 @@
     }
     groundGeo.computeVertexNormals();
 
+
     const groundCanvas = document.createElement('canvas');
     groundCanvas.width = 512;
     groundCanvas.height = 512;
     const gctx = groundCanvas.getContext('2d');
     gctx.fillStyle = '#384c22';
     gctx.fillRect(0, 0, 512, 512);
+
 
     const grad = gctx.createLinearGradient(0, 215, 0, 297);
     grad.addColorStop(0, 'rgba(98, 74, 48, 0)');
@@ -294,6 +315,7 @@
     grad.addColorStop(1, 'rgba(98, 74, 48, 0)');
     gctx.fillStyle = grad;
     gctx.fillRect(0, 210, 512, 92);
+
 
     const groundTex = new THREE.CanvasTexture(groundCanvas);
     groundTex.colorSpace = THREE.SRGBColorSpace;
@@ -305,6 +327,7 @@
     const ground = new THREE.Mesh(groundGeo, groundMat);
     ground.receiveShadow = true;
     scene.add(ground);
+
 
     // ---------------------------------------------------------
     // 6. 4 + 1 Discrete Static Lane Markers
@@ -324,6 +347,7 @@
       scene.add(ring);
     });
 
+
     // ---------------------------------------------------------
     // 7. Mobile-Tuned Sunshine-Style Tapered Meadow Grass
     //    14,000 slightly wider blades = lush look, ~45% less overdraw
@@ -334,15 +358,18 @@
       const uvs = [];
       const indices = [];
 
+
       const widths = [0.072, 0.052, 0.026, 0.0];
       const heights = [0.0, 0.24, 0.50, 0.76];
       const bends = [0.0, 0.02, 0.07, 0.15];
+
 
       for (let i = 0; i <= segs; i++) {
         const y = heights[i];
         const w = widths[i] * 0.5;
         const z = bends[i];
         const v = i / segs;
+
 
         if (i < segs) {
           positions.push(-w, y, z, w, y, z);
@@ -353,9 +380,11 @@
         }
       }
 
+
       indices.push(0, 1, 2, 1, 3, 2);
       indices.push(2, 3, 4, 3, 5, 4);
       indices.push(4, 5, 6);
+
 
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -365,8 +394,10 @@
       return geo;
     }
 
+
     const GRASS_COUNT = 14000;
     const bladeGeo = createTaperedBladeGeometry();
+
 
     const grassUniforms = {
       uTime: { value: 0 },
@@ -376,6 +407,7 @@
       uDryColor: { value: new THREE.Color(0xc4ab4e) }
     };
 
+
     const grassMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
     grassMat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = grassUniforms.uTime;
@@ -383,6 +415,7 @@
       shader.uniforms.uBaseColor = grassUniforms.uBaseColor;
       shader.uniforms.uTipColor = grassUniforms.uTipColor;
       shader.uniforms.uDryColor = grassUniforms.uDryColor;
+
 
       shader.vertexShader = shader.vertexShader
         .replace(
@@ -407,6 +440,7 @@
           transformed.z += (broadWind * 0.45) * bend;`
         );
 
+
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
@@ -428,17 +462,21 @@
         );
     };
 
+
     const grassMesh = new THREE.InstancedMesh(bladeGeo, grassMat, GRASS_COUNT);
     const drynessAttr = new Float32Array(GRASS_COUNT);
     const leanAttr = new Float32Array(GRASS_COUNT);
 
+
     const dummy = new THREE.Object3D();
     let placed = 0;
+
 
     while (placed < GRASS_COUNT) {
       const x = (Math.random() - 0.5) * 54;
       const z = (Math.random() - 0.5) * 32;
       if (Math.abs(z) < 1.28 && x > -9.2 && x < 11.2) continue;
+
 
       dummy.position.set(x, 0, z);
       dummy.rotation.y = Math.random() * Math.PI * 2;
@@ -447,15 +485,18 @@
       dummy.updateMatrix();
       grassMesh.setMatrixAt(placed, dummy.matrix);
 
+
       const patch = (Math.sin(x * 0.28) * Math.cos(z * 0.31) + 1.0) * 0.5;
       drynessAttr[placed] = Math.min(1.0, Math.max(0.0, patch * 0.65 + Math.random() * 0.35));
       leanAttr[placed] = (Math.random() - 0.5) * 0.14;
       placed++;
     }
 
+
     bladeGeo.setAttribute('aDryness', new THREE.InstancedBufferAttribute(drynessAttr, 1));
     bladeGeo.setAttribute('aLean', new THREE.InstancedBufferAttribute(leanAttr, 1));
     scene.add(grassMesh);
+
 
     // ---------------------------------------------------------
     // 8. Authentic Tall Durian Trees (Trunks cast shadow, leaf cards do not)
@@ -467,6 +508,7 @@
       const ctx = c.getContext('2d');
       ctx.fillStyle = '#8b8378';
       ctx.fillRect(0, 0, 256, 512);
+
 
       for (let i = 0; i < 420; i++) {
         const x = Math.random() * 256;
@@ -481,6 +523,7 @@
       ctx.fillStyle = mossGrad;
       ctx.fillRect(0, 380, 256, 132);
 
+
       const tex = new THREE.CanvasTexture(c);
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
@@ -488,12 +531,14 @@
       return tex;
     }
 
+
     function createDurianLeafClusterTexture() {
       const c = document.createElement('canvas');
       c.width = 256;
       c.height = 256;
       const ctx = c.getContext('2d');
       ctx.clearRect(0, 0, 256, 256);
+
 
       for (let i = 0; i < 38; i++) {
         const angle = (i / 38) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
@@ -503,12 +548,15 @@
         const leafLen = 28 + Math.random() * 20;
         const leafWid = 8 + Math.random() * 5;
 
+
         ctx.save();
         ctx.translate(lx, ly);
         ctx.rotate(angle + (Math.random() - 0.5) * 0.5);
 
+
         const greens = ['#355926', '#466e30', '#5a7f34', '#2a471f', '#6b7d33'];
         ctx.fillStyle = greens[Math.floor(Math.random() * greens.length)];
+
 
         ctx.beginPath();
         ctx.ellipse(0, 0, leafLen * 0.5, leafWid * 0.5, 0, 0, Math.PI * 2);
@@ -516,10 +564,12 @@
         ctx.restore();
       }
 
+
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
       return tex;
     }
+
 
     const barkTex = createDurianBarkTexture();
     const barkMat = new THREE.MeshStandardMaterial({
@@ -527,6 +577,7 @@
       roughness: 0.92,
       metalness: 0.0
     });
+
 
     const leafClusterTex = createDurianLeafClusterTexture();
     const leafCardMat = new THREE.MeshStandardMaterial({
@@ -537,13 +588,17 @@
       metalness: 0.0
     });
 
+
     const swayingCanopies = [];
+
 
     for (let i = 0; i < 4; i++) {
       const tree = new THREE.Group();
       tree.position.set(laneXs[i], 0, -3.2);
 
+
       const trunkHeight = 7.4 + (i % 2) * 1.1;
+
 
       const trunk = new THREE.Mesh(
         new THREE.CylinderGeometry(0.18, 0.34, trunkHeight, 10),
@@ -554,6 +609,7 @@
       trunk.castShadow = true;
       trunk.receiveShadow = true;
       tree.add(trunk);
+
 
       for (let r = 0; r < 5; r++) {
         const angle = (r / 5) * Math.PI * 2 + i * 0.7;
@@ -568,8 +624,10 @@
         tree.add(root);
       }
 
+
       const canopyGroup = new THREE.Group();
       canopyGroup.position.set(0, trunkHeight - 0.5, 0.45);
+
 
       const branchDefs = [
         [-1.9, 0.9, 0.6, 2.3, 0.09],
@@ -581,6 +639,7 @@
         [1.5, 1.1, -0.8, 1.9, 0.07]
       ];
 
+
       branchDefs.forEach(([bx, by, bz, len, rad]) => {
         const branch = new THREE.Mesh(
           new THREE.CylinderGeometry(rad * 0.55, rad, len, 6),
@@ -590,6 +649,7 @@
         branch.lookAt(bx * 2, by * 2, bz * 2);
         branch.rotateX(Math.PI / 2);
         canopyGroup.add(branch);
+
 
         const cardGeo = new THREE.PlaneGeometry(2.6, 2.4);
         for (let c = 0; c < 4; c++) {
@@ -610,10 +670,12 @@
         }
       });
 
+
       tree.add(canopyGroup);
       swayingCanopies.push({ group: canopyGroup, phase: i * 1.4 });
       scene.add(tree);
     }
+
 
     // ---------------------------------------------------------
     // 9. Dynamic Sunrise / Sunset Lighting Controller
@@ -621,13 +683,16 @@
     const sunSlider = document.getElementById('sunSlider');
     const timeLabel = document.getElementById('timeLabel');
 
+
     const cDawn = new THREE.Color(0xdca082);
     const cNoon = new THREE.Color(0x9bc4e8);
     const cSunset = new THREE.Color(0xd97343);
 
+
     const sunDawn = new THREE.Color(0xffb878);
     const sunNoon = new THREE.Color(0xfff6e5);
     const sunSunset = new THREE.Color(0xff6b35);
+
 
     function updateSun(t) {
       const angle = Math.PI * (0.08 + t * 0.84);
@@ -635,8 +700,10 @@
       const sy = Math.sin(angle) * 32 + 2.0;
       const sz = -52;
 
+
       sunLight.position.set(sx * 0.65, sy * 0.9, -20);
       sunDisc.position.set(sx, sy, sz);
+
 
       let skyColor, lColor;
       if (t < 0.5) {
@@ -649,6 +716,7 @@
         lColor = sunNoon.clone().lerp(sunSunset, k);
       }
 
+
       scene.background = skyColor;
       fog.color.copy(skyColor);
       sunLight.color.copy(lColor);
@@ -656,13 +724,16 @@
       sunDisc.material.color.copy(lColor).offsetHSL(0, 0, 0.12);
       grassUniforms.uSunColor.value.copy(lColor);
 
+
       if (t < 0.3) timeLabel.textContent = 'Sunrise';
       else if (t < 0.7) timeLabel.textContent = 'Midday';
       else timeLabel.textContent = 'Sunset';
     }
 
+
     sunSlider.addEventListener('input', (e) => updateSun(parseFloat(e.target.value)));
     updateSun(parseFloat(sunSlider.value));
+
 
     // ---------------------------------------------------------
     // 10. Resize & Animation Loop
@@ -674,15 +745,18 @@
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     });
 
+
     const clock = new THREE.Clock();
     renderer.setAnimationLoop(() => {
       const elapsed = clock.getElapsedTime();
       grassUniforms.uTime.value = elapsed;
 
+
       swayingCanopies.forEach(({ group, phase }) => {
         group.rotation.z = Math.sin(elapsed * 0.95 + phase) * 0.025;
         group.rotation.x = Math.cos(elapsed * 0.75 + phase) * 0.015;
       });
+
 
       renderer.render(scene, camera);
     });
