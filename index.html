@@ -113,10 +113,11 @@
 
 
   <div id="hud">
-    <div class="badge"><strong>DurianFarm 3D</strong> · Pak Haji POV · v1.4.1-flora-grass</div>
+    <div class="badge"><strong>DurianFarm 3D</strong> · Pak Haji POV · v1.5-flora-fs</div>
     <div class="badge" id="sunControl">
       <span id="timeLabel">Sunrise</span>
       <input id="sunSlider" type="range" min="0" max="1" step="0.005" value="0.16" />
+      <button id="fsBtn" type="button" style="background:rgba(255,255,255,0.16); color:#fff; border:1px solid rgba(255,255,255,0.28); border-radius:6px; padding:3px 8px; font-size:12px; cursor:pointer; pointer-events:auto;">⛶</button>
     </div>
   </div>
   <div id="footerHint">4 Catch Lanes (amber) + 1 Truck Lane (blue) · Slide to scrub Dawn → Noon → Sunset</div>
@@ -365,7 +366,7 @@
     }
 
 
-    const GRASS_COUNT = 26000;
+    const GRASS_COUNT = 42000;
     const bladeGeo = createTaperedBladeGeometry();
 
 
@@ -451,7 +452,7 @@
       const x = (Math.random() - 0.5) * 54;
       const z = (Math.random() - 0.5) * 32;
       // Keep Joko's dirt corridor clear
-      if (Math.abs(z) < 1.28 && x > -9.2 && x < 11.2) continue;
+      if (Math.abs(z) < 0.85 && x > -7.5 && x < 9.5) continue;
 
 
       dummy.position.set(x, 0, z);
@@ -684,14 +685,18 @@
             const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
             mats.forEach((mat) => {
               if (!mat) return;
-              if (mat.name === 'trunk_static') {
-                mat.emissiveIntensity = 0.06;
+              const n = (mat.name || '').toLowerCase();
+              if (n.includes('trunk')) {
+                mat.emissiveIntensity = 0.0;
                 mat.roughness = 0.92;
-              } else if (mat.name === 'canopy_spray' || mat.name === 'fringe_mask') {
+                mat.needsUpdate = true;
+              } else if (n.includes('canopy') || n.includes('fringe') || mat.map) {
                 mat.alphaTest = 0.45;
                 mat.transparent = false;
+                mat.depthWrite = true;
                 mat.side = THREE.DoubleSide;
                 mat.needsUpdate = true;
+              }
               }
             });
           }
@@ -775,6 +780,19 @@
 
     sunSlider.addEventListener('input', (e) => updateSun(parseFloat(e.target.value)));
     updateSun(parseFloat(sunSlider.value));
+
+
+    const fsBtn = document.getElementById('fsBtn');
+    fsBtn.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+        if (screen.orientation && screen.orientation.lock) {
+          screen.orientation.lock('landscape').catch(() => {});
+        }
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
 
 
     // ---------------------------------------------------------
