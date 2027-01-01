@@ -113,7 +113,7 @@
 
 
   <div id="hud">
-    <div class="badge"><strong>DurianFarm 3D</strong> · Pak Haji POV · v1.8-flora-r188</div>
+    <div class="badge"><strong>DurianFarm 3D</strong> · Pak Haji POV · v1.9-flora-wind-blend</div>
     <div class="badge" id="sunControl">
       <span id="timeLabel">Sunrise</span>
       <input id="sunSlider" type="range" min="0" max="1" step="0.005" value="0.16" />
@@ -237,6 +237,33 @@
       ctx.lineTo(1024, 512);
       ctx.closePath();
       ctx.fill();
+      // Baked distant orchard tree silhouettes (zero runtime cost)
+      // Far misty canopy line
+      ctx.fillStyle = '#2d4029';
+      for (let x = -20; x < 1044; x += 26) {
+        const h = 365 + Math.sin(x * 0.012) * 18 + Math.cos(x * 0.031) * 8;
+        const r = 18 + (Math.sin(x * 0.17) + 1) * 7;
+        ctx.beginPath();
+        ctx.arc(x, h, r, Math.PI, 0, false);
+        ctx.lineTo(x + r, 512);
+        ctx.lineTo(x - r, 512);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Closer darker orchard crowns with faint trunks
+      ctx.fillStyle = '#233520';
+      for (let x = -10; x < 1034; x += 38) {
+        const baseY = 398 + Math.sin(x * 0.018 + 1.2) * 12;
+        const r = 20 + (Math.cos(x * 0.23) + 1) * 9;
+        // Trunk
+        ctx.fillRect(x - 2, baseY, 4, 114);
+        // Rounded irregular crown
+        ctx.beginPath();
+        ctx.arc(x, baseY - r * 0.45, r, 0, Math.PI * 2);
+        ctx.arc(x - r * 0.55, baseY - r * 0.2, r * 0.68, 0, Math.PI * 2);
+        ctx.arc(x + r * 0.55, baseY - r * 0.2, r * 0.68, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
 
       const tex = new THREE.CanvasTexture(c);
@@ -381,8 +408,11 @@
     const bladeGeo = createTaperedBladeGeometry();
 
 
+    const WIND_DIR = Math.PI * 0.15; // shared wind angle (radians) for grass + trees
+    const WIND_VEC = new THREE.Vector2(Math.cos(WIND_DIR), Math.sin(WIND_DIR));
     const grassUniforms = {
       uTime: { value: 0 },
+      uWindDir: { value: WIND_VEC },
       uSunColor: { value: new THREE.Color(0xffcf96) },
       uBaseColor: { value: new THREE.Color(0x2f4d1e) },
       uTipColor: { value: new THREE.Color(0x7ca63a) },
@@ -408,6 +438,8 @@
           '#include <common>',
           `#include <common>
           uniform float uTime;
+          uniform vec2 uWindDir;
+          uniform float uTime;
           attribute float aDryness;
           attribute float aLean;
           varying float vHeight;
@@ -424,11 +456,12 @@
           vHeight = uv.y;
           vDryness = aDryness;
           vec4 worldInst = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-          float broadWind = sin(uTime * 1.4 + worldInst.x * 0.25 + worldInst.z * 0.22) * 0.08;
-          float gust = sin(uTime * 2.9 + worldInst.x * 0.7 - worldInst.z * 0.45) * 0.035;
+          float wavePos = dot(worldInst.xz, uWindDir);
+          float broadWind = sin(uTime * 1.35 - wavePos * 0.34) * 0.105;
+          float gust = sin(uTime * 2.1 - wavePos * 0.65 + sin(worldInst.z * 0.18)) * 0.045;
           float bend = (uv.y * uv.y);
-          transformed.x += (broadWind + gust + aLean) * bend;
-          transformed.z += (broadWind * 0.45) * bend;`
+          transformed.x += (broadWind + gust + aLean * 0.35) * uWindDir.x * bend;
+          transformed.z += (broadWind + gust + aLean * 0.35) * uWindDir.y * bend;`
         );
 
 
@@ -465,15 +498,10 @@
 
 
     while (placed < GRASS_COUNT) {
-      let x, z;
-      if (Math.random() < 0.65) {
-        x = -18 + Math.random() * 38;
-        z = 0.85 + Math.random() * 13.65;
-      } else {
-        x = (Math.random() - 0.5) * 54;
-        z = (Math.random() - 0.5) * 32;
-      }
-      // Keep Joko's dirt corridor clear
+      const x = (Math.random() - 0.5) * 54;
+      // Smooth continuous falloff: dense in foreground (z ~ 14.5), gradually sparser toward z ~ -16
+      const u = Math.pow(Math.random(), 0.58);
+      const z = -16.0 + u * 30.5;
       if (Math.abs(z) < 0.85 && x > -7.5 && x < 9.5) continue;
 
 
@@ -700,7 +728,7 @@
     const floraLoader = new GLTFLoader();
     Promise.all(
       laneXs.slice(0, 4).map((x, i) =>
-        loadFloraTree(floraLoader, './', { wind: 1.0, translucency: 0.45 })
+        loadFloraTree(floraLoader, './', { wind: 2.2, direction: WIND_DIR, translucency: 0.45 })
           .then((tree) => {
             tree.position.set(x, 0, -3.2);
             tree.rotation.y = treeRotations[i];
