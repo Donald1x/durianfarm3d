@@ -98,7 +98,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
       }
     }
   </script>
@@ -112,7 +113,7 @@
 
 
   <div id="hud">
-    <div class="badge"><strong>DurianFarm 3D</strong> · Pak Haji POV · v1.2-test</div>
+    <div class="badge"><strong>DurianFarm 3D</strong> · Pak Haji POV · v1.3-lod2</div>
     <div class="badge" id="sunControl">
       <span id="timeLabel">Sunrise</span>
       <input id="sunSlider" type="range" min="0" max="1" step="0.005" value="0.16" />
@@ -123,6 +124,7 @@
 
   <script type="module">
     import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 
     // Attempt landscape lock where supported (works best in fullscreen/PWA on Android)
@@ -567,6 +569,8 @@
 
 
     const swayingCanopies = [];
+    const fallbackTreesGroup = new THREE.Group();
+    scene.add(fallbackTreesGroup);
 
 
     for (let i = 0; i < 4; i++) {
@@ -656,8 +660,45 @@
 
       tree.add(canopyGroup);
       swayingCanopies.push({ group: canopyGroup, phase: i * 1.4 });
-      scene.add(tree);
+      fallbackTreesGroup.add(tree);
     }
+
+
+    // Load gum_scribbly_s1 lod2.glb and place 4 rotated/scaled instances
+    const treeLoader = new GLTFLoader();
+    const treeRotations = [0.2, 1.8, 3.4, 5.1];
+    const treeScales = [0.95, 1.04, 0.98, 1.08];
+    treeLoader.load(
+      './lod2.glb',
+      (gltf) => {
+        const template = gltf.scene;
+        template.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+          }
+        });
+        for (let i = 0; i < 4; i++) {
+          const clone = template.clone(true);
+          clone.position.set(laneXs[i], 0, -3.2);
+          clone.rotation.y = treeRotations[i];
+          const sc = treeScales[i];
+          clone.scale.set(sc, sc, sc);
+          scene.add(clone);
+          swayingCanopies.push({ group: clone, phase: i * 1.4 });
+        }
+        // Hide procedural fallback trees once lod2.glb loads cleanly
+        swayingCanopies.forEach((entry) => {
+          if (entry.group.parent && entry.group.parent !== scene && entry.group.parent.isGroup) {
+            entry.group.parent.visible = false;
+          }
+        });
+      },
+      undefined,
+      (err) => {
+        console.warn('Could not load ./lod2.glb, keeping procedural fallback trees:', err);
+      }
+    );
 
 
     // ---------------------------------------------------------
