@@ -113,7 +113,7 @@
 
 
   <div id="hud">
-    <div class="badge"><strong>DurianFarm 3D</strong> · Pak Haji POV · v1.9.1v1.9.1-grass-wave-fix</div>
+    <div class="badge"><strong>DurianFarm 3D</strong> · Pak Haji POV · v2.0-orchard-bg</div>
     <div class="badge" id="sunControl">
       <span id="timeLabel">Sunrise</span>
       <input id="sunSlider" type="range" min="0" max="1" step="0.005" value="0.16" />
@@ -202,80 +202,15 @@
 
 
     // ---------------------------------------------------------
-    // 4. Gunung Salak Panoramic Backdrop (Wider, Seamless Horizon)
+    // 4. Gunung Salak & Orchard Panoramic Backdrop (textures/orchard_bg.jpg)
     // ---------------------------------------------------------
-    function createGunungSalakTexture() {
-      const c = document.createElement('canvas');
-      c.width = 1024;
-      c.height = 512;
-      const ctx = c.getContext('2d');
-      ctx.clearRect(0, 0, c.width, c.height);
-
-
-      // Far misty ridge (Gunung Salak double-peak silhouette)
-      ctx.fillStyle = '#4f5d70';
-      ctx.beginPath();
-      ctx.moveTo(0, 512);
-      ctx.lineTo(0, 355);
-      ctx.bezierCurveTo(160, 315, 290, 330, 410, 265);
-      ctx.lineTo(505, 165); // Peak 1
-      ctx.lineTo(575, 222); // Saddle
-      ctx.lineTo(655, 185); // Peak 2
-      ctx.bezierCurveTo(780, 255, 900, 315, 1024, 340);
-      ctx.lineTo(1024, 512);
-      ctx.closePath();
-      ctx.fill();
-
-
-      // Closer plantation hill terraces
-      ctx.fillStyle = '#33492e';
-      ctx.beginPath();
-      ctx.moveTo(0, 512);
-      ctx.lineTo(0, 405);
-      ctx.bezierCurveTo(210, 360, 380, 415, 580, 370);
-      ctx.bezierCurveTo(780, 335, 910, 395, 1024, 375);
-      ctx.lineTo(1024, 512);
-      ctx.closePath();
-      ctx.fill();
-      // Baked distant orchard tree silhouettes (zero runtime cost)
-      // Far misty canopy line
-      ctx.fillStyle = '#2d4029';
-      for (let x = -20; x < 1044; x += 26) {
-        const h = 365 + Math.sin(x * 0.012) * 18 + Math.cos(x * 0.031) * 8;
-        const r = 18 + (Math.sin(x * 0.17) + 1) * 7;
-        ctx.beginPath();
-        ctx.arc(x, h, r, Math.PI, 0, false);
-        ctx.lineTo(x + r, 512);
-        ctx.lineTo(x - r, 512);
-        ctx.closePath();
-        ctx.fill();
-      }
-      // Closer darker orchard crowns with faint trunks
-      ctx.fillStyle = '#233520';
-      for (let x = -10; x < 1034; x += 38) {
-        const baseY = 398 + Math.sin(x * 0.018 + 1.2) * 12;
-        const r = 20 + (Math.cos(x * 0.23) + 1) * 9;
-        // Trunk
-        ctx.fillRect(x - 2, baseY, 4, 114);
-        // Rounded irregular crown
-        ctx.beginPath();
-        ctx.arc(x, baseY - r * 0.45, r, 0, Math.PI * 2);
-        ctx.arc(x - r * 0.55, baseY - r * 0.2, r * 0.68, 0, Math.PI * 2);
-        ctx.arc(x + r * 0.55, baseY - r * 0.2, r * 0.68, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      return tex;
-    }
-
-
+    const texLoader = new THREE.TextureLoader();
+    const bgTex = texLoader.load('./textures/orchard_bg.jpg');
+    bgTex.colorSpace = THREE.SRGBColorSpace;
     const backdropGeo = new THREE.CylinderGeometry(72, 72, 34, 48, 1, true, Math.PI * 0.55, Math.PI * 0.9);
     const backdropMat = new THREE.MeshBasicMaterial({
-      map: createGunungSalakTexture(),
-      transparent: true,
+      map: bgTex,
+      color: 0xffffff,
       side: THREE.BackSide,
       fog: true
     });
@@ -792,6 +727,9 @@
       sunLight.intensity = 1.65 + Math.sin(angle) * 1.25;
       sunDisc.material.color.copy(lColor).offsetHSL(0, 0, 0.12);
       grassUniforms.uSunColor.value.copy(lColor);
+      // Tint the static orchard_bg.jpg backdrop to match the active time of day
+      const bgTint = new THREE.Color(0xffffff).lerp(lColor, 0.35);
+      backdropMat.color.copy(bgTint);
 
 
       if (t < 0.3) timeLabel.textContent = 'Sunrise';
