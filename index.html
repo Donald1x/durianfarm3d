@@ -113,7 +113,7 @@
 
 
   <div id="hud">
-    <div class="badge"><strong>DurianFarm 3D</strong> · Pak Haji POV · v2.1-orchard-bg-stretch</div>
+    <div class="badge"><strong>DurianFarm 3D</strong> · Pak Haji POV · v2.2-orchard-bg-ground-cut</div>
     <div class="badge" id="sunControl">
       <span id="timeLabel">Sunrise</span>
       <input id="sunSlider" type="range" min="0" max="1" step="0.005" value="0.16" />
@@ -227,13 +227,13 @@
       if (distFromLane <= 1.8) return 0;
       return (Math.sin(x * 0.22) * Math.cos(z * 0.28) * 0.32) * Math.min((distFromLane - 1.8) / 4.5, 1);
     }
-    const groundGeo = new THREE.PlaneGeometry(76, 48, 48, 32);
+    const groundGeo = new THREE.PlaneGeometry(76, 34, 48, 28);
     groundGeo.rotateX(-Math.PI / 2);
     const pos = groundGeo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const z = pos.getZ(i);
-      pos.setY(i, getGroundHeight(x, z));
+      pos.setY(i, getGroundHeight(x, z - 0.2));
     }
     groundGeo.computeVertexNormals();
 
@@ -243,17 +243,22 @@
     groundCanvas.height = 512;
     const gctx = groundCanvas.getContext('2d');
     gctx.fillStyle = '#384c22';
+    const bgFadeGrad = gctx.createLinearGradient(0, 0, 0, 512);
+    bgFadeGrad.addColorStop(0, 'rgba(56, 76, 34, 0)');
+    bgFadeGrad.addColorStop(0.12, 'rgba(56, 76, 34, 1)');
+    bgFadeGrad.addColorStop(1, 'rgba(56, 76, 34, 1)');
+    gctx.fillStyle = bgFadeGrad;
     gctx.fillRect(0, 0, 512, 512);
 
 
-    const grad = gctx.createLinearGradient(0, 215, 0, 297);
+    const grad = gctx.createLinearGradient(0, 245, 0, 327);
     grad.addColorStop(0, 'rgba(98, 74, 48, 0)');
     grad.addColorStop(0.25, '#6b4f32');
     grad.addColorStop(0.5, '#7c5d3c');
     grad.addColorStop(0.75, '#6b4f32');
     grad.addColorStop(1, 'rgba(98, 74, 48, 0)');
     gctx.fillStyle = grad;
-    gctx.fillRect(0, 210, 512, 92);
+    gctx.fillRect(0, 240, 512, 92);
 
 
     const groundTex = new THREE.CanvasTexture(groundCanvas);
@@ -262,8 +267,11 @@
       map: groundTex,
       roughness: 0.94,
       metalness: 0.0
+      metalness: 0.0,
+      transparent: true
     });
     const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.position.z = -0.2;
     ground.receiveShadow = true;
     scene.add(ground);
 
